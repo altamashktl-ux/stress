@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MindPulse · Daily Check-In</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Ambient background blobs -->
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+
+  <div class="container">
+
+    <!-- Header -->
+    <header class="header">
+      <div class="logo-mark">✦</div>
+      <h1 class="brand">MindPulse</h1>
+      <p class="tagline">How are you showing up today?</p>
+    </header>
+
+    <!-- Assessment Form -->
+    <section class="card form-card" id="formSection">
+      <p class="card-intro">Answer honestly — this is just for you.</p>
+
+      <div class="questions">
+
+        <!-- Sleep -->
+        <div class="question">
+          <div class="q-header">
+            <span class="q-icon">🌙</span>
+            <label class="q-label" for="sleep">Sleep quality last night</label>
+            <span class="q-value" id="sleepVal">3</span>
+          </div>
+          <div class="slider-track">
+            <span class="track-label">Poor</span>
+            <input type="range" id="sleep" name="sleep" min="1" max="5" value="3" class="slider">
+            <span class="track-label">Restful</span>
+          </div>
+        </div>
+
+        <!-- Mood -->
+        <div class="question">
+          <div class="q-header">
+            <span class="q-icon">☀️</span>
+            <label class="q-label" for="mood">Overall mood right now</label>
+            <span class="q-value" id="moodVal">3</span>
+          </div>
+          <div class="slider-track">
+            <span class="track-label">Low</span>
+            <input type="range" id="mood" name="mood" min="1" max="5" value="3" class="slider">
+            <span class="track-label">Great</span>
+          </div>
+        </div>
+
+        <!-- Pressure -->
+        <div class="question">
+          <div class="q-header">
+            <span class="q-icon">⚡</span>
+            <label class="q-label" for="pressure">Work / academic pressure</label>
+            <span class="q-value" id="pressureVal">3</span>
+          </div>
+          <div class="slider-track">
+            <span class="track-label">Minimal</span>
+            <input type="range" id="pressure" name="pressure" min="1" max="5" value="3" class="slider">
+            <span class="track-label">Overwhelming</span>
+          </div>
+        </div>
+
+        <!-- Energy -->
+        <div class="question">
+          <div class="q-header">
+            <span class="q-icon">🔋</span>
+            <label class="q-label" for="energy">Energy level today</label>
+            <span class="q-value" id="energyVal">3</span>
+          </div>
+          <div class="slider-track">
+            <span class="track-label">Drained</span>
+            <input type="range" id="energy" name="energy" min="1" max="5" value="3" class="slider">
+            <span class="track-label">Energised</span>
+          </div>
+        </div>
+
+      </div><!-- /.questions -->
+
+      <!-- Optional text -->
+      <div class="text-section">
+        <label class="q-label" for="userInput">Anything specific on your mind? <span class="optional">(optional)</span></label>
+        <textarea
+          id="userInput"
+          placeholder="e.g. big deadline tomorrow, feeling anxious about a conversation…"
+          rows="3"
+          maxlength="300"
+        ></textarea>
+      </div>
+
+      <button class="btn-submit" id="submitBtn" onclick="submitForm()">
+        <span class="btn-text">Analyse My Day</span>
+        <span class="btn-icon">→</span>
+      </button>
+    </section>
+
+    <!-- Loading -->
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="spinner-wrap">
+        <div class="spinner"></div>
+        <p class="loading-text">Reading your signals…</p>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <section class="card result-card hidden" id="resultSection">
+
+      <div class="result-top">
+        <p class="result-label">Your stress level</p>
+        <div class="stress-badge" id="stressBadge">—</div>
+        <p class="result-score" id="stressScore"></p>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="advice-block">
+        <p class="advice-heading">✦ Personalised Advice</p>
+        <p class="advice-text" id="adviceText"></p>
+      </div>
+
+      <div class="motivational" id="motivational"></div>
+
+      <button class="btn-reset" onclick="resetForm()">← Start a new check-in</button>
+    </section>
+
+    <footer class="footer">
+      <p>MindPulse · Not a substitute for professional mental health support.</p>
+    </footer>
+
+  </div><!-- /.container -->
+
+<script>
+  // ── Live slider value display ────────────────────────────────────────────
+  const sliders = ["sleep", "mood", "pressure", "energy"];
+  sliders.forEach(id => {
+    const el = document.getElementById(id);
+    const val = document.getElementById(id + "Val");
+    el.addEventListener("input", () => {
+      val.textContent = el.value;
+      val.className = "q-value active";
+      setTimeout(() => val.className = "q-value", 300);
+    });
+  });
+
+  // ── Submit ────────────────────────────────────────────────────────────────
+  async function submitForm() {
+    const payload = {
+      sleep:      +document.getElementById("sleep").value,
+      mood:       +document.getElementById("mood").value,
+      pressure:   +document.getElementById("pressure").value,
+      energy:     +document.getElementById("energy").value,
+      user_input: document.getElementById("userInput").value,
+    };
+
+    // Show loader, hide form
+    document.getElementById("formSection").classList.add("hidden");
+    document.getElementById("loadingOverlay").classList.remove("hidden");
+
+    try {
+      const res  = await fetch("/analyze", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify(payload),
+      });
+      const data = await res.json();
+      displayResults(data);
+    } catch (err) {
+      displayResults({
+        stress_level: "Unknown",
+        score:        "—",
+        advice:       "We couldn't reach the server. Please check your connection and try again.",
+      });
+    }
+  }
+
+  // ── Render results ────────────────────────────────────────────────────────
+  const motivationalMap = {
+    Low:    "You're in a good space. Keep nurturing what's working. 🌿",
+    Medium: "You're holding it together — that takes strength. One step at a time. 🌤️",
+    High:   "Hard days are real, but they pass. You are stronger than this moment. 🕊️",
+    Unknown:"Take a breath. Whatever you're feeling is valid. 💙",
+  };
+
+  function displayResults(data) {
+    const badge   = document.getElementById("stressBadge");
+    const score   = document.getElementById("stressScore");
+    const advice  = document.getElementById("adviceText");
+    const motiv   = document.getElementById("motivational");
+
+    badge.textContent  = data.stress_level;
+    badge.className    = "stress-badge level-" + data.stress_level.toLowerCase();
+    score.textContent  = `Score: ${data.score} / 20`;
+    advice.textContent = data.advice;
+    motiv.textContent  = motivationalMap[data.stress_level] || motivationalMap.Unknown;
+
+    document.getElementById("loadingOverlay").classList.add("hidden");
+    const resultSec = document.getElementById("resultSection");
+    resultSec.classList.remove("hidden");
+    resultSec.classList.add("fade-in");
+  }
+
+  // ── Reset ─────────────────────────────────────────────────────────────────
+  function resetForm() {
+    sliders.forEach(id => {
+      document.getElementById(id).value = 3;
+      document.getElementById(id + "Val").textContent = "3";
+    });
+    document.getElementById("userInput").value = "";
+    document.getElementById("resultSection").classList.add("hidden");
+    document.getElementById("resultSection").classList.remove("fade-in");
+    document.getElementById("formSection").classList.remove("hidden");
+  }
+</script>
+</body>
+</html>
